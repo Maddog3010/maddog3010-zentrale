@@ -1,4 +1,21 @@
-# Maddog3010 Zentrale (Ordner `statistik-worker`, Cloudflare Worker „stats-stromwaerme“)
+# Maddog3010 Zentrale
+
+Cloudflare Worker mit Datenbank (D1). Er nimmt Statistik, Fehlerberichte und Tickets von **Strom & Wärme**, dem **Strom & Wärme Server** und der App **Abrechnungen im Plus** an und zeigt alles im Dashboard.
+
+| Was | Wo |
+|---|---|
+| Eingang | `stats.stromwaerme.dev` (fest in allen Installationen, nie ändern) |
+| Dashboard | `dash.stromwaerme.dev` (Cloudflare Access) |
+| Name bei Cloudflare | `stats-stromwaerme`, Datenbank `stats` (nicht umbenennen, sonst entsteht ein neuer Worker ohne Secrets) |
+| Einspielen | Dashboard → System & Update → Update, Quelle „Zentrale“ |
+
+**Aufbau:** `src/worker.js` Weiche und Versions-Statistik, `src/navi.js` Name, Bereiche und Startseite, `src/design.js` Optik, `src/server.js` Server, `src/app.js` Abrechnungen, `src/update.js` Update, sonst eine Datei je Seite. `schema.sql` und `migrate-build*.sql` Datenbank, `test/` Tests.
+
+**Neuer Stand:** `DASH` in `src/worker.js` hochzählen, die Datenbank nur über `migrate-build<N>.sql` ergänzen, alle Tests grün (`for t in test/test*.js; do node "$t" || break; done`), dann auf `main`. Geheimnisse gehören nie ins Repository; `wrangler.toml` enthält nur Platzhalter.
+
+Release-Plan, Paket-Katalog und die Integration bleiben in `Maddog3010/ha-fenster-heizung`.
+
+# Verlauf der Builds
 
 Alternative zum Proxmox-Server in `../statistik-server/`: gleiche Schnittstelle (`POST /v1/ping`, `POST /v1/forget`),
 gleiche Auswertung, aber auf Cloudflare Workers + D1. Das Dashboard liegt auf `dash.stromwaerme.dev` hinter Cloudflare Access;
