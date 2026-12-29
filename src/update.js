@@ -249,7 +249,7 @@ export function updHtml({ heads, runs, cfg, msg, env = {}, cur, nowMs, frage }) 
   return `${top}${ask}${k}<div class="up2">${form}${right}</div>${hist}`;
 }
 
-export const UPD_CSS = `:root{--ua:#34d399}.up2{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;margin-top:12px}.up2>.c{margin-top:0}@media(max-width:900px){.up2{grid-template-columns:1fr}}
+export const UPD_CSS = `:root{--ua:#34d399}form.c .rb,.ask .rb{display:flex;flex-wrap:wrap;gap:10px;border:0;border-radius:0;padding:14px 0 0;cursor:default}form.c .lnk{background:var(--line2);color:var(--tx);border:1px solid var(--line);border-radius:14px;padding:12px 16px;font:inherit;font-weight:600;cursor:pointer}.rb .bigb{white-space:nowrap}.up2{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;margin-top:12px}.up2>.c{margin-top:0}@media(max-width:900px){.up2{grid-template-columns:1fr}}
 .opt{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line2);font-size:.9rem;cursor:pointer}.opt small{display:block;color:var(--mut);font-size:.78rem}.opt select{background:var(--bg);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit}
 .sw{appearance:none;-webkit-appearance:none;width:42px;height:24px;border-radius:99px;background:var(--line);position:relative;flex:none;cursor:pointer;margin:0;border:0}.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--mut);transition:left .15s}
 .sw:checked{background:var(--ua)}.sw:checked::after{left:21px;background:#fff}
