@@ -7,7 +7,7 @@ Cloudflare Worker mit Datenbank (D1). Er nimmt Statistik, Fehlerberichte und Tic
 | Eingang | `stats.stromwaerme.dev` (fest in allen Installationen, nie ändern) |
 | Dashboard | `dash.stromwaerme.dev` (Cloudflare Access) |
 | Name bei Cloudflare | `stats-stromwaerme`, Datenbank `stats` (nicht umbenennen, sonst entsteht ein neuer Worker ohne Secrets) |
-| Einspielen | Dashboard → System & Update → Update, Quelle „Zentrale“ |
+| Einspielen | Dashboard → System & Update → Update |
 
 **Aufbau:** `src/worker.js` Weiche und Versions-Statistik, `src/navi.js` Name, Bereiche und Startseite, `src/design.js` Optik, `src/server.js` Server, `src/app.js` Abrechnungen, `src/update.js` Update, sonst eine Datei je Seite. `schema.sql` und `migrate-build*.sql` Datenbank, `test/` Tests.
 
@@ -450,3 +450,7 @@ Nur der Worker – keine Datenbank-Änderung, kein Update der Integration, des S
 ## Build 36: eigenes Repository
 
 Der Quelltext zieht nach `Maddog3010/maddog3010-zentrale` um (Zweig `main`). Der Reiter „Update“ kennt zwei Quellen: **Zentrale** (neues Repository, `update.yml`) und **next (alt)** (bisheriger Weg, nur für den Übergang). `main` und `beta` von `ha-fenster-heizung` entfallen, weil sie ältere Stände haben. Keine Datenbank-Änderung.
+
+## Build 37: Übergang beendet
+
+Die Quelle „next (alt)“ und die Auswahl für das Auto-Update entfallen, alles kommt aus diesem Repository. Alte Läufe bleiben im Verlauf und lassen sich weiter zurückrollen. Keine Datenbank-Änderung.

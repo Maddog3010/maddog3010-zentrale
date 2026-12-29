@@ -42,7 +42,7 @@ assert.equal((await ing("/v1/update/heads", { v: 1, heads: { zentrale: { sha: "Z
 const heads = { next: { sha: "aaaaaaaaaaaa", build: DASH.build - 1, patch: 0, subject: "alt", date: "2026-12-01" }, zentrale: { sha: "bbbbbbbbbbbb", build: DASH.build + 1, patch: 0, subject: "Neu <b>fett</b>", date: "2026-12-13" }  };
 assert.equal((await ing("/v1/update/heads", { v: 1, heads })).status, 200);
 h = await page();
-assert.ok(h.includes(`Build ${DASH.build + 1}`) && h.includes("neuer") && h.includes("älter") && h.includes("Neu &lt;b&gt;fett&lt;/b&gt;") && !h.includes("<b>fett</b>"));
+assert.ok(h.includes(`Build ${DASH.build + 1}`) && h.includes("neuer") && h.includes("Neu &lt;b&gt;fett&lt;/b&gt;") && !h.includes("<b>fett</b>"));
 
 // ---- Rückfrage, dann Start
 const opts = { src: "zentrale", tests: "on", backup: "on", rollback: "on" };
@@ -99,11 +99,11 @@ assert.ok(h.includes("GitHub antwortet 403") && sent.length === 4);
 ghStatus = 204;
 
 // ---- Einstellungen, Quelle neu einlesen
-await dpost("/update", { act: "save", src: "next", auto: "on", auto_src: "next" });
+await dpost("/update", { act: "save", src: "zentrale", auto: "on" });
 h = await page();
-assert.ok(h.includes('value="next" checked') && /name="auto" checked/.test(h) && !/name="tests" checked/.test(h) && h.includes('<option value="next" selected>next (alt)</option>'));
+assert.ok(h.includes('value="zentrale" checked') && !h.includes("next (alt)") && !h.includes('name="auto_src"') && /name="auto" checked/.test(h) && !/name="tests" checked/.test(h));
 await dpost("/update", { act: "check" });
-assert.deepEqual(sent.slice(-2).map((x) => [x.u.split("/repos/")[1], x.body.inputs.mode]), [["z/z/actions/workflows/update.yml/dispatches", "heads"], ["a/b/actions/workflows/worker-update.yml/dispatches", "heads"]]);
+assert.deepEqual(sent.slice(-1).map((x) => [x.u.split("/repos/")[1], x.body.inputs.mode]), [["z/z/actions/workflows/update.yml/dispatches", "heads"]]);
 
 // ---- Abgelaufener Lauf blockiert nicht
 const old = (await DB.prepare("SELECT v FROM syskv WHERE k='upd_runs'").first()).v;
@@ -137,18 +137,20 @@ assert.equal(await U.updAuto({ DB: DB3, env: { ...env, DB: DB3 }, cur, fetcher: 
 // ---- Prüfung der Meldungen
 assert.equal(U.validRunStatus({ v: 2, key: "0123456789ab" }), null);
 assert.deepEqual(U.validRunStatus({ v: 1, key: "0123456789ab", version_id: "kein-uuid", mark: "x" }), { key: "0123456789ab", steps: {}, notes: {} });
-assert.deepEqual(U.SOURCES, ["zentrale", "next"]);
+assert.deepEqual(U.SOURCES, ["zentrale"]);
 
-// ---- Build 36: zwei Repositories. Jedes meldet nur seine Quelle, die andere bleibt stehen; alte Einstellungen werden bereinigt
+// ---- Build 37: nur noch das eigene Repository; alte Quellen in Einstellungen, Meldungen und Verlauf stören nicht
 const DB4 = shim(); DB4.exec(schema); const env4 = { ...env, DB: DB4 }, H = (b) => ({ sha: "abcabcabcabc", build: b, patch: 0, subject: "s", date: "" }), c4 = [];
-const f4 = async (u, o) => { c4.push([u.split("/repos/")[1].split("/actions")[0], JSON.parse(o.body).inputs.mode]); return new Response(null, { status: 204 }); };
-const req4 = { headers: new Headers({ authorization: "Bearer " + TOKEN }) };
+const f4 = async (u, o) => { c4.push([u.split("/repos/")[1].split("/dispatches")[0], JSON.parse(o.body).inputs]); return new Response(null, { status: 204 }); };
+const req4 = { headers: new Headers({ authorization: "Bearer " + TOKEN }) }, kv = (k, v) => DB4.prepare("INSERT INTO syskv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").bind(k, JSON.stringify(v)).run();
+await kv("upd_heads", { next: H(36), zentrale: H(36) });
+assert.equal((await U.updIngest(DB4, env4, req4, "/v1/update/heads", { v: 1, heads: { next: H(99) } }, Date.now())).code, 400, "das alte Repository kann keinen Stand mehr melden");
 await U.updIngest(DB4, env4, req4, "/v1/update/heads", { v: 1, heads: { zentrale: H(40) } }, Date.now());
-await U.updIngest(DB4, env4, req4, "/v1/update/heads", { v: 1, heads: { main: H(29), beta: H(29), next: H(36) } }, Date.now());
-const hd = JSON.parse((await DB4.prepare("SELECT v FROM syskv WHERE k='upd_heads'").first()).v);
-assert.ok(hd.zentrale.build === 40 && hd.next.build === 36 && !hd.main && !hd.beta);
-await DB4.prepare("INSERT INTO syskv(k,v) VALUES('upd_cfg',?)").bind(JSON.stringify({ src: "beta", auto: true, auto_src: "beta" })).run();
+const hd = JSON.parse((await DB4.prepare("SELECT v FROM syskv WHERE k='upd_heads'").first()).v); assert.ok(hd.zentrale.build === 40 && !hd.next);
+await kv("upd_cfg", { src: "next", auto: true, auto_src: "next" });
 assert.equal(await U.updAuto({ DB: DB4, env: env4, cur, fetcher: f4 }), "aus", "Auto-Update auf eine weggefallene Quelle startet nichts");
-await U.updDash({ DB: DB4, env: env4, form: new URLSearchParams({ act: "start", src: "next" }), cur, fetcher: f4 });
-assert.deepEqual(c4, [["a/b", "update"]], "next läuft weiter über das alte Repository");
+await kv("upd_runs", [{ key: "0123456789ab", at: "2026-12-29T22:48:00.000Z", done: "2026-12-29T22:49:00.000Z", mode: "update", source: "next", status: "fertig", steps: {}, build: 36, patch: 0, prev_version: V0 }]);
+assert.ok((await U.updDash({ DB: DB4, env: env4, cur })).html.includes("<td>next</td>"), "alter Lauf bleibt im Verlauf");
+await U.updDash({ DB: DB4, env: env4, form: new URLSearchParams({ act: "rollback", key: "0123456789ab" }), cur, fetcher: f4 });
+assert.ok(c4.length === 1 && c4[0][0] === "z/z/actions/workflows/update.yml" && c4[0][1].mode === "rollback" && c4[0][1].source === "zentrale" && c4[0][1].version_id === V0, "auch ein alter Lauf lässt sich zurückrollen");
 console.log("test_build21_update ok");

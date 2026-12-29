@@ -1,6 +1,6 @@
 // Build 21: Update per Klick – der Worker aktualisiert sich über eine GitHub Action, ohne Terminal.
 //
-//   Eingang (stats.…):   POST /v1/update/heads   · Stand der Quellen (Build, Commit); jedes Repository meldet nur seine
+//   Eingang (stats.…):   POST /v1/update/heads   · Stand des Repositorys (Build, Commit)
 //                        POST /v1/update/status  · Fortschritt eines Laufs (Schritte, Ergebnis, Versions-IDs)
 //                        nur mit „Authorization: Bearer <RELEASE_TOKEN>“ (GitHub Action des Repos)
 //   Dashboard (dash.…):  /update – nur hinter Cloudflare Access (Prüfung in worker.js)
@@ -14,13 +14,10 @@
 import { kvGet, kvSet, tokenOk, ghDispatch } from "./release.js";
 
 export const UPD_MAX_BODY = 32 * 1024;
-/** Build 36: „zentrale“ = eigenes Repository (Zweig main), „next“ = bisheriger Weg über ha-fenster-heizung, nur für den Übergang. */
-export const SOURCES = ["zentrale", "next"];
-const QN = { zentrale: "Zentrale", next: "next (alt)" };
-/** Startet die Action im Repository, zu dem die Quelle gehört. */
-const los = (env, src, inputs, fetcher) => (src === "zentrale"
-  ? ghDispatch(env, "update.yml", inputs, fetcher, env.ZENTRALE_REPO || "Maddog3010/maddog3010-zentrale")
-  : ghDispatch(env, "worker-update.yml", inputs, fetcher));
+/** Quelle ist seit Build 37 nur noch das eigene Repository (Zweig main). */
+export const SOURCES = ["zentrale"];
+const QN = { zentrale: "Zentrale" };
+const los = (env, inputs, fetcher) => ghDispatch(env, "update.yml", inputs, fetcher, env.ZENTRALE_REPO || "Maddog3010/maddog3010-zentrale");
 const RUNS_KEEP = 12;
 const STALE_MS = 45 * 60 * 1000;   // ohne Rückmeldung länger als das gilt ein Lauf als abgelaufen
 const KEY_RE = /^[0-9a-f]{12}$/;
@@ -105,7 +102,7 @@ export async function updIngest(DB, env, req, path, d, nowMs) {
 }
 
 // ---------------------------------------------------------------- Einstellungen, Stand
-const cfgOf = (c) => {   // früher gewählte Quellen (main, beta) gibt es nicht mehr; ein Auto-Update darauf wird abgeschaltet statt umgebogen
+const cfgOf = (c) => {   // früher gewählte Quellen (main, beta, next) gibt es nicht mehr; ein Auto-Update darauf wird abgeschaltet statt umgebogen
   const x = { ...DEFAULT_CFG, ...(c || {}) };
   if (!SOURCES.includes(x.src)) x.src = DEFAULT_CFG.src;
   if (!SOURCES.includes(x.auto_src)) { x.auto_src = DEFAULT_CFG.auto_src; x.auto = false; }
@@ -123,7 +120,7 @@ async function startRun(DB, env, { mode, source, opts, auto, versionId, head, of
   runs.unshift(row);
   await kvSet(DB, "upd_runs", runs.slice(0, RUNS_KEEP));
   const inputs = { mode, source, key, tests: String(!!opts.tests), backup: String(!!opts.backup), autorollback: String(!!opts.rollback), version_id: versionId || "", auto: String(!!auto) };
-  const err = await los(env, source, inputs, fetcher);
+  const err = await los(env, inputs, fetcher);
   if (err) {
     const rs = (await kvGet(DB, "upd_runs")) || [], i = rs.findIndex((x) => x.key === key);
     if (i >= 0) { rs[i].status = "fehler"; rs[i].error = err; rs[i].done = iso(nowMs); await kvSet(DB, "upd_runs", rs); }
@@ -154,16 +151,14 @@ export async function updDash({ DB, env, form, query = {}, cur, nowMs = Date.now
     const msg = async (t, m) => { await kvSet(DB, "upd_msg", { t, m }); return { redirect: "/update" }; };
     const pick = (k, dflt) => (SOURCES.includes(String(form.get(k))) ? String(form.get(k)) : dflt);
     if (act === "check") {
-      const fr = [];
-      for (const s of SOURCES) { const x = await los(env, s, { mode: "heads", source: "main", key: "", tests: "false", backup: "false", autorollback: "false", version_id: "", auto: "false" }, fetcher); if (x) fr.push(`${QN[s]}: ${x}`); }
-      const err = fr.join(" · ");
+      const err = await los(env, { mode: "heads", source: "main", key: "", tests: "false", backup: "false", autorollback: "false", version_id: "", auto: "false" }, fetcher);
       return msg(err ? "err" : "ok", err || "Stand wird neu eingelesen – in etwa einer Minute neu laden.");
     }
     if (act === "rollback") {
       const runs = (await kvGet(DB, "upd_runs")) || [], r = runs.find((x) => x.key === String(form.get("key") || ""));
       if (!r || !UUID_RE.test(String(r.prev_version || "")) || r.status !== "fertig") return msg("err", "Dafür gibt es keine frühere Version zum Zurückrollen.");
       if (busy(runs, nowMs)) return msg("err", "Es läuft gerade ein Update – bitte warten.");
-      const err = await startRun(DB, env, { mode: "rollback", source: r.source, opts: { tests: false, backup: false, rollback: false }, versionId: r.prev_version, of: r.key, nowMs, fetcher });
+      const err = await startRun(DB, env, { mode: "rollback", source: "zentrale", opts: { tests: false, backup: false, rollback: false }, versionId: r.prev_version, of: r.key, nowMs, fetcher });
       return msg(err ? "err" : "ok", err || "Zurückrollen gestartet. Der Fortschritt erscheint unten.");
     }
     const src = pick("src", cfg.src);
@@ -243,8 +238,7 @@ export function updHtml({ heads, runs, cfg, msg, env = {}, cur, nowMs, frage }) 
     ${opt("tests", cfg.tests, "Zuerst alle Tests", "Bei einem roten Test wird nichts verändert")}
     ${opt("backup", cfg.backup, "Datenbank vorher sichern", "Rückspul-Marke (Cloudflare Time Travel), 30 Tage nutzbar")}
     ${opt("rollback", cfg.rollback, "Bei Fehler automatisch zurückrollen", "Health-Prüfung nach dem Veröffentlichen, sonst vorige Version")}
-    ${opt("auto", cfg.auto, "Jede Nacht automatisch aktualisieren", "Standardmäßig aus · nur wenn die Quelle neuer ist · immer mit Tests, Sicherung und Zurückrollen · pro Stand ein Versuch")}
-    <div class="opt"><div>Quelle für das Auto-Update<small>Cron des Workers, 03:17 UTC</small></div><select name="auto_src">${SOURCES.map((s) => `<option value="${s}"${cfg.auto_src === s ? " selected" : ""}>${QN[s]}</option>`).join("")}</select></div>
+    ${opt("auto", cfg.auto, "Jede Nacht automatisch aktualisieren", "Standardmäßig aus · 03:17 UTC · nur bei einem neueren Stand · immer mit Tests, Sicherung und Zurückrollen · pro Stand ein Versuch")}
     <div class="rb"><button name="act" value="ask" class="bigb">⬆ Aktualisieren …</button><button name="act" value="save" class="lnk">Einstellungen speichern</button><button name="act" value="check" class="lnk">Stand neu einlesen</button></div></form>`;
   const right = `<div class="c"><h2>Das passiert dabei</h2><div class="u">in dieser Reihenfolge, jeweils mit Haken${cur1 && ACTIVE.includes(cur1.status) ? " · diese Seite lädt von selbst nach" : ""}</div>${stepsHtml(cur1)}
     ${sel ? `<h2 style="margin-top:14px">Neu in ${QN[cfg.src]}</h2><div class="u">${e(sel.subject)} · ${e(sel.sha.slice(0, 7))}${sel.date ? " · " + e(sel.date) : ""}</div>` : ""}</div>`;
