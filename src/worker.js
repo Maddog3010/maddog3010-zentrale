@@ -27,9 +27,9 @@ import { TIERS, sponsorLoad, sponsorHtml, sponsorCsvRows, SPONSOR_CSV_HEAD } fro
 import { surveyList, surveyImage, surveyAnswer, surveyForget, surveyDash, surveyCleanup, SURVEY_CSS, ANSWER_MAX_BODY } from "./umfragen.js";
 import { haMatrixHtml, versionErrPart, versionErrHtml, pc1, dbErrMerge, dbErrSplit, errOwnStatus, validErrors, dbErrors, dbErrForget, dbErrCleanup, errLoad, errLoadOne, errRender, errRenderOne, issueParts, ERR_CSS, ERR_MAX_BODY, validStatus, dbErrStatus, loadReleases, releaseMarks, markSvg, weekHtml, laggards, lagHtml } from "./fehler.js";
 import { claudeWeg, claudePaket } from "./claude.js";
-import { NAME, SEITEN, tabs, startLoad, startHtml, NAVI_CSS } from "./navi.js";
+import { NAME, SEITEN, tabs, zurueck, startLoad, startHtml, NAVI_CSS } from "./navi.js";
 /** Build 9: Version dieses Dashboards/Workers – steht im Banner und unter /health. Bei jedem Build hochzählen. */
-export const DASH = { build: 38, patch: 1, date: "2027-01-02" };   // patch = Korrektur innerhalb eines Builds (Anzeige „Build 13.1“)
+export const DASH = { build: 38, patch: 2, date: "2027-01-02" };   // patch = Korrektur innerhalb eines Builds (Anzeige „Build 13.1“)
 /** Kopf jeder Seite: Projekt und Seite */
 const titelVon = (k) => { const s = SEITEN[k]; return !s ? "Strom &amp; Wärme" : s.t === "Start" ? NAME : s.pr === "Strom &amp; Wärme" ? `${s.pr} <span>${s.t}</span>` : `<span>${s.t}</span>`; };
 const dashChip = () => `<span class="chip dv" title="Version der Zentrale – nach „wrangler deploy“ prüfen, ob der neue Stand aktiv ist">Dashboard Build ${DASH.build}${DASH.patch ? "." + DASH.patch : ""} · ${DASH.date.slice(8, 10)}.${DASH.date.slice(5, 7)}.${DASH.date.slice(0, 4)}</span>`;
@@ -405,7 +405,7 @@ export function versionHtml(R) {
   const pts = R.days.map((x, k) => `${k * 20 + 10},${f1(80 - (x.n / mx) * 70)}`).join(" ");
   const chart = R.days.some((x) => x.n) ? `<svg viewBox="0 -14 600 112" role="img" aria-label="Verbreitung">${R.d0 && xOf(R.d0) != null ? markSvg([{ v: R.v, d: R.d0 }], xOf, -4, 80, -6) : ""}<polyline points="${pts}" fill="none" stroke="#3987e5" stroke-width="2.5"/><text x="2" y="92" fill="var(--mut)" font-size="9">${fd(R.days[0].d)}</text><text x="598" y="92" fill="var(--mut)" font-size="9" text-anchor="end">heute · ${R.days.at(-1).n}</text></svg>` : '<div class="empty">Keine Versions-Meldungen in den letzten 30 Tagen.</div>';
   const haT = R.ha.length ? `<table class="mini">${R.ha.slice(0, 6).map((x) => `<tr><td>${e(x.ha)}</td><td class="num">${x.n} Inst.</td></tr>`).join("")}</table>` : '<div class="empty">Keine Angaben (erst ab 2026.11.5b1).</div>';
-  return `<div class="c"><div class="flt"><a href="/versionen">← Versionen</a><a href="/fehler">Fehler</a></div>
+  return `<div class="c"><div class="flt"><a href="/fehler">Fehler</a></div>
     <div class="vh"><h2>${e(R.v)}</h2><span class="tg" style="background:${R.ch === "beta" ? "var(--obg);color:var(--otx)" : "var(--bbg);color:var(--btx)"}">${R.ch === "beta" ? "Beta" : "Stabil"}</span>${X ? `<span class="tg" style="background:${a[0]};color:${a[1]}">${e(X.amp)}</span><span class="u" style="margin:0">${e(X.why)}</span>` : ""}</div>
     <div class="u" style="margin-top:4px">${R.d0 ? `zuerst gemeldet am ${e(R.d0)} · seit ${R.live} ${R.live === 1 ? "Tag" : "Tagen"}` : "Erscheinungstag unbekannt"}${R.newer.length ? ` · neuere Versionen: ${R.newer.slice(-3).map((x) => `<a class="lga" href="/version/${encodeURIComponent(x)}">${e(x)}</a>`).join(", ")}` : " · neueste Version"}</div></div>
   <div class="vk"><div class="c"><div class="t">Installationen</div><div class="n">${R.inst}</div><div class="s">${R.share} % aller ${R.a30} aktiven (30 Tage)</div></div>
@@ -593,7 +593,7 @@ async function ingest(req, env, url) {
 
 const page = (title, body, today, week = null, tab = "f", sub = "Fehlerberichte · freiwillig · bereinigt", foot = "Nur Installationen, die Fehlerberichte eingeschaltet haben. Berichte älter als 90 Tage werden gelöscht.") => `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>${title.replace(" · Strom &amp; Wärme", "")} · ${NAME}</title><style>${THEME_VARS}${CSS}${ERR_CSS}${CSV_CSS}${SYS_CSS}${tab === "q" ? SURVEY_CSS : ""}${tab === "l" ? REL_CSS : ""}${tab === "u" ? SURVEY_CSS + TICKET_CSS : ""}${tab === "a" ? UPD_CSS : ""}${tab === "r" ? RADAR_CSS : ""}${tab === "x" ? FLAGS_CSS : ""}${tab === "f" ? DET_CSS : ""}${tab === "g" ? RANG_CSS : ""}${tab === "b" ? BERICHT_CSS : ""}${tab === "z" || tab === "k" || tab === "h" ? SERVER_CSS : ""}${THEME_CSS}${NAVI_CSS}</style></head><body><div class="w">
-${banHtml(tab, sub, banChips(today), titelVon(tab))}${tabs(tab)}${weekHtml(week)}${body}
+${banHtml(tab, sub, banChips(today), titelVon(tab))}${tabs(tab)}<!--zurueck-->${weekHtml(week)}${body}<!--zurueck-->
 <div class="f">${foot}</div></div></body></html>`;
 /* Build 13: Hinweis „Datenbank unvollständig“ unter dem Banner aller Reiter */
 const withWarn = (s, checks) => { const w = warnHtml(checks); return w ? s.replace('<div class="tabs">', `${w}<div class="tabs">`) : s; };
@@ -791,8 +791,9 @@ export default {
     }
     if (url.hostname === env.DASH_HOST) {
       const res = await dashboard(req, env, url), th = themeOf(req);
-      if (!th || !(res.headers.get("content-type") || "").startsWith("text/html")) return res;
-      return new Response((await res.text()).replace('<html lang="de">', `<html lang="de" data-theme="${th}">`), { status: res.status, headers: res.headers });
+      if (!(res.headers.get("content-type") || "").startsWith("text/html")) return res;
+      const s = (await res.text()).replaceAll("<!--zurueck-->", () => zurueck(url, req.headers.get("referer")));   /* Build 38.2 */
+      return new Response(th ? s.replace('<html lang="de">', `<html lang="de" data-theme="${th}">`) : s, { status: res.status, headers: res.headers });
     }
     return json(404, { ok: false });
   },

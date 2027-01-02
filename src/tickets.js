@@ -301,8 +301,7 @@ ${ms.map(msg).join("")}
 <div class="row"><label>Danach: ${sel}</label><label>Bild: <input type="file" name="bild" accept="image/jpeg"></label><button class="b1">Antwort senden</button></div></form>
 <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><form method="post" style="display:inline"><input type="hidden" name="act" value="status"><input type="hidden" name="status" value="geloest"><button>Als gelöst schließen</button></form>
 <form method="post" style="display:inline"><input type="hidden" name="act" value="status"><input type="hidden" name="status" value="arbeit"><button>In Arbeit</button></form>
-<form method="post" style="display:inline" onsubmit="return confirm('Ticket endgültig löschen?')"><input type="hidden" name="act" value="del"><button>Löschen</button></form>
-<a href="/tickets">Zur Liste</a></div></div>`;
+<form method="post" style="display:inline" onsubmit="return confirm('Ticket endgültig löschen?')"><input type="hidden" name="act" value="del"><button>Löschen</button></form></div></div>`;
     return { html };
   }
   const { f, fe, rows, erg, list } = await ticketListe(DB, query);

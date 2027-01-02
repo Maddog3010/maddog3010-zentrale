@@ -131,7 +131,7 @@ export async function appDash({ DB, weg = "", form = null, query = {}, nowMs }) 
   if (!(await da(DB))) return { html: `<div class="c sv"><h2>Datenbank noch nicht erweitert</h2><p>Einmal ausführen: <code>npx wrangler d1 execute stats --remote --file migrate-build34.sql</code></p></div>` };
   if (id) {
     const t = TID.test(id) && await eins(DB, "SELECT * FROM app_tickets WHERE id=?", id);
-    if (!t) return { html: `<div class="c sv"><div class="empty">Diese Meldung gibt es nicht mehr.</div><a class="sb" href="/app">Zur Liste</a></div>`, code: 404 };
+    if (!t) return { html: `<div class="c sv"><div class="empty">Diese Meldung gibt es nicht mehr.</div></div>`, code: 404 };
     if (form) {
       const act = String(form.get("act") || ""), text = clean(form.get("text"), 4000), v = String(form.get("version") || "").trim();
       const antwort = async (tx) => tu(DB, "INSERT INTO app_msgs(tid, n, who, text, ts) SELECT ?, MAX(n)+1, 'dev', ?, ? FROM app_msgs WHERE tid=?", id, tx, now, id);
@@ -150,7 +150,7 @@ export async function appDash({ DB, weg = "", form = null, query = {}, nowMs }) 
     }
     const m = await alle(DB, "SELECT n, who, text, ts, (img!='') img FROM app_msgs WHERE tid=? ORDER BY n", id), g = lesen(t.geraet), sperre = (await eins(DB, "SELECT gesperrt FROM app_inst WHERE inst=?", t.inst))?.gesperrt;
     const mehr = await alle(DB, "SELECT id, subject, updated FROM app_tickets WHERE inst=? AND id!=? ORDER BY updated DESC LIMIT 5", t.inst, id);
-    return { html: `<div class="c sv"><a class="u" href="/app">‹ Alle Meldungen</a><div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-top:6px"><div><h2 style="font-size:1.35rem">${e(t.subject)}</h2><div class="u">${wer(t.inst)} · Version ${e(t.version || "unbekannt")} · ${vor(t.created, now)}</div></div><div>${tg(CAT[t.cat] || t.cat, ...(CATF[t.cat] || CATF.frage))} ${stTag(t)}</div></div><a class="clz" href="/app/${id}/claude.zip" download>Für Claude herunterladen</a></div>
+    return { html: `<div class="c sv"><div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-top:6px"><div><h2 style="font-size:1.35rem">${e(t.subject)}</h2><div class="u">${wer(t.inst)} · Version ${e(t.version || "unbekannt")} · ${vor(t.created, now)}</div></div><div>${tg(CAT[t.cat] || t.cat, ...(CATF[t.cat] || CATF.frage))} ${stTag(t)}</div></div><a class="clz" href="/app/${id}/claude.zip" download>Für Claude herunterladen</a></div>
 <div class="s2"><div><div class="c sv" style="margin:0"><h2>Verlauf</h2>${m.map((x) => `<div class="nm ${x.who === "dev" ? "dev" : ""}">${x.img ? `<a href="/app/${id}/${x.n}.jpg" target="_blank" rel="noopener"><img alt="Screenshot vom Nutzer, zum Vergrößern antippen" src="/app/${id}/${x.n}.jpg"></a>` : ""}${e(x.text)}<small>${x.who === "dev" ? "Du" : "Nutzer"} · ${vor(x.ts, now)}</small></div>`).join("")}</div></div>
 <div><div class="c sv" style="margin:0"><h2>Antworten</h2><form method="post"><textarea name="text" rows="5" maxlength="4000" required aria-label="Antwort"></textarea><button class="sb h" name="act" value="antwort">Senden</button></form><p class="u">Die Antwort erscheint in der App, sobald sie das nächste Mal geöffnet wird.</p></div>
 <div class="c sv" style="margin:0"><h2>Tablet</h2><table>${Object.keys(GER).filter((k) => g[k]).map((k) => `<tr><td>${GER[k]}</td><td><b>${e(g[k])}</b></td></tr>`).join("") || `<tr><td>Keine Angaben</td></tr>`}</table></div>

@@ -44,6 +44,18 @@ export function tabs(on) {
     (unter.length > 1 ? `<div class="ut">${unter.map(([k, href, t]) => `<a href="${href}" class="${k === on ? "on" : ""}">${t}</a>`).join("")}</div>` : "");
 }
 
+/** Build 38.2: „Zurück“ auf jeder Unterseite. Wer aus einer Liste kommt, landet mit denselben Filtern wieder dort, sonst in der Liste des Bereichs. */
+const UNTER = [[/^\/tickets\/[0-9a-f]{10}\/?$/, "/tickets"], [/^\/app\/[0-9a-f]{10}\/?$/, "/app"], [/^\/server\/tickets\/[0-9a-f]{10}\/?$/, "/server/tickets"], [/^\/fehler\/[0-9a-f]{12}\/?$/, "/fehler"],
+  [/^\/protokolle\/[0-9a-f-]{13}\/?$/, "/protokolle"], [/^\/version\/[^/]+\/?$/, "/versionen"], [/^\/umfragen\/(?:neu|[0-9a-f]{12})\/?$/, "/umfragen"]];
+const ZIELE = { ...Object.fromEntries(TABS.map(([, href, t]) => [href, t])), "/app": "Abrechnungen", "/server/tickets": "Server-Tickets", "/server/checks": "Fehler-Checks" };
+export function zurueck(url, referer) {
+  const u = UNTER.find(([re]) => re.test(url.pathname));
+  if (!u) return "";
+  let weg = u[1], q = "";
+  try { const r = new URL(referer); if (r.host === url.host && Object.hasOwn(ZIELE, r.pathname)) { weg = r.pathname; q = r.search.slice(0, 200); } } catch { /* kein Referer */ }
+  return `<a class="zb" href="${e(weg + q)}"><span aria-hidden="true">←</span> Zurück zu ${ZIELE[weg]}</a>`;
+}
+
 // ---------------------------------------------------------------- Startseite
 const PRJ = { sw: ["Strom &amp; Wärme", ACC.u], srv: ["Server", ACC.z], app: ["Abrechnungen", ACC.k] };
 const ART = { fehler: "Fehler", frage: "Frage", wunsch: "Wunsch" };
@@ -81,7 +93,8 @@ export function startHtml(X, week, cur) {
 <div class="alle" id="bereiche">${gruppen}</div>`;
 }
 
-export const NAVI_CSS = `.tbrand .lg{border-radius:50%;width:46px;height:46px}.tbrand small{color:#f87171;font-weight:700;font-size:.8rem}
+export const NAVI_CSS = `.zb{display:inline-flex;align-items:center;gap:8px;width:fit-content;justify-self:start;min-height:44px;box-sizing:border-box;margin:10px 0;padding:8px 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--tx);font-weight:700;text-decoration:none}.zb:hover{border-color:var(--acc2);color:var(--acc)}
+.tbrand .lg{border-radius:50%;width:46px;height:46px}.tbrand small{color:#f87171;font-weight:700;font-size:.8rem}
 .tabs .gr{display:block;color:var(--mut);font-size:.76rem;font-weight:600;padding:13px 12px 3px}.tabs .mehr{display:none}
 .ut{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0 12px;border-bottom:1px solid var(--line)}.ut a{padding:9px 16px;color:var(--tx2);font-weight:600;text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px}.ut a:hover{color:var(--tx)}.ut a.on{color:var(--tx);border-color:var(--acc2)}
 .st2{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:12px;margin-top:12px;align-items:start}.k a.c{color:var(--tx);text-decoration:none}

@@ -362,7 +362,7 @@ function editorHtml({ s, def, today, modules, errors = [], dirty = false, ok = "
   const add = n < LIMITS.questions ? `<div class="adds">${Object.entries(TYPES).map(([k, t]) => btn(`add:${k}`, `+ ${t}`, "bs")).join("")}</div>` : `<div class="u">Höchstens ${LIMITS.questions} Fragen.</div>`;
   const modSel = `<select class="in" name="module" aria-label="Modul"><option value="">jedes Modul (keine Einschränkung)</option>${Object.entries(modules).map(([k, t]) => `<option value="${k}"${def.module === k ? " selected" : ""}>nur mit Modul ${e(t)}</option>`).join("")}</select>`;
   return `${okBox(ok)}${errors.length ? `<div class="warnb" role="alert"><b>Noch nicht gespeichert:</b><br>${errors.map(e).join("<br>")}</div>` : dirty ? '<div class="infb">Änderung noch nicht gespeichert.</div>' : ""}
-  <div class="flt"><a href="/umfragen">← Umfragen</a>${st === "test" ? `<a href="${url}?ansicht=auswertung">Testantworten ansehen (${tests})</a>` : ""}</div>
+  <div class="flt">${st === "test" ? `<a href="${url}?ansicht=auswertung">Testantworten ansehen (${tests})</a>` : ""}</div>
   <div class="two"><form method="post" action="${url}" class="c ed"><button class="defb" name="act" value="refresh" tabindex="-1" aria-hidden="true">Vorschau</button>
     <h2>${s ? "Umfrage bearbeiten" : "Neue Umfrage"} ${s ? stTag(st) : ""}</h2><input type="hidden" name="n" value="${n}">
     <label class="lb">Titel<input class="in" name="title" value="${e(def.title)}" maxlength="${LIMITS.title}" placeholder="z. B. Deine Meinung zählt"></label>
@@ -412,7 +412,7 @@ function resultsHtml({ s, rows, today, modules, ok = "", error = "", I = {} }) {
   const acts = [`<a class="b2" href="${url}.csv">CSV</a>`, form1(url, "copy", "Kopieren"),
     st === "laeuft" ? form1(url, "end", "Beenden …") : "", st === "geplant" ? form1(url, "draft", "Zurückziehen") : "",
     st === "beendet" ? form1(url, "delete", "Löschen …", "bd") : ""].join("");
-  return `${okBox(ok)}${error ? `<div class="warnb" role="alert">${e(error)}</div>` : ""}<div class="flt"><a href="/umfragen">← Umfragen</a>${st === "test" ? `<a href="${url}">zurück zum Bearbeiten</a>` : ""}</div>
+  return `${okBox(ok)}${error ? `<div class="warnb" role="alert">${e(error)}</div>` : ""}<div class="flt">${st === "test" ? `<a href="${url}">zurück zum Bearbeiten</a>` : ""}</div>
     <div class="bar2"><div><h2 class="big">${e(s.title)} ${stTag(st)}</h2><div class="u">${info} · ${audience(s, modules)} · ${s.popup ? "Popup und Karte" : "nur Karte"} · Ergebnis ${s.results ? "wird gezeigt" : "nicht gezeigt"}</div></div>${st === "test" ? "" : `<div class="acts" style="margin:0">${acts}</div>`}</div>
     <div class="k">${tiles.map(([t, n, sb]) => `<div class="c"><div class="t">${e(t)}</div><div class="n">${e(n)}</div><div class="s">${e(sb)}</div></div>`).join("")}</div>${change}<div class="g">${blocks}</div>`;
 }

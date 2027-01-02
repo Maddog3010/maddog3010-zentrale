@@ -66,6 +66,15 @@ assert.equal(Object.keys(await laden("/tickets/claude.zip?f=aktiv&e=geraet")).fi
 Z = await laden(`/tickets/${id}/claude.zip`); assert.equal(Object.keys(Z).length, 5); assert.equal((await get("/tickets/ffffffffff/claude.zip")).status, 404);
 assert.ok((await text("/tickets")).includes('href="/tickets/claude.zip?f=aktiv" download') && (await text("/tickets?f=aktiv&e=geraet")).includes("?f=aktiv&amp;e=geraet") && (await text("/tickets/" + id)).includes(`/tickets/${id}/claude.zip`));
 
+// ---- Build 38.2: Zurück-Knopf
+const von = async (p, ref) => { const t = await (await worker.fetch(new Request("https://dash.x.dev" + p, { headers: { "cf-access-jwt-assertion": tok, ...(ref ? { referer: ref } : {}) } }), env)).text(); assert.ok(!t.includes("<!--zurueck")); return [...t.matchAll(/class="zb" href="([^"]*)"><span aria-hidden="true">←<\/span> Zurück zu ([^<]*)/g)].map((m) => m[1] + "|" + m[2]); };
+const zw = (x) => [x, x], tp = "/tickets/" + id, D = "https://dash.x.dev";
+assert.deepEqual(await von(tp), zw("/tickets|Tickets")); assert.deepEqual(await von(tp, D + "/tickets?f=alle&e=geraet"), zw("/tickets?f=alle&amp;e=geraet|Tickets"), "Filter bleiben");
+assert.deepEqual(await von(tp, D + "/"), zw("/|Start")); assert.deepEqual(await von(tp, D + tp), zw("/tickets|Tickets"), "nach dem Antworten"); assert.deepEqual(await von(tp, "https://boese.dev/tickets?x"), zw("/tickets|Tickets"), "nie auf fremde Seiten");
+assert.deepEqual(await von("/fehler/ffffffffffff"), zw("/fehler|Fehler")); assert.deepEqual(await von("/app/ffffffffff"), zw("/app|Abrechnungen")); assert.deepEqual(await von("/server/tickets/ffffffffff", D + "/server/checks?alle=1"), zw("/server/checks?alle=1|Fehler-Checks"));
+assert.deepEqual(await von("/version/2026.1.1"), zw("/versionen|Versionen")); assert.deepEqual(await von("/umfragen/neu"), zw("/umfragen|Umfragen")); assert.deepEqual(await von("/protokolle/00000001-1111"), zw("/protokolle|Protokolle"));
+for (const p of ["/", "/tickets", "/server/checks", "/fehler"]) assert.deepEqual(await von(p), [], p);
+
 // ---- zu groß für eine Datei: Teile, nichts fehlt
 const kl = { bytes: 2000, tickets: 100, bilder: 80 }, P = (q) => claudePaket({ DB, env, art: "tickets", id: "", query: { f: "alle", ...q }, nowMs: NOW, grenze: kl });
 let r = await P({}); assert.ok(!r.strom && r.html.includes("Teil 1") && r.html.includes("f=alle&amp;teil=2")); const teile = (r.html.match(/>Teil \d+</g) || []).length, alleN = new Set();

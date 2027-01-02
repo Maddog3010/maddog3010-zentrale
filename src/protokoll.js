@@ -137,6 +137,6 @@ export function logHtml(X) {
   const { r, d, st } = X;
   const tag = (x) => { const g = st.get(x.fp); if (!g) return `<span class="tg neu">neu</span>`; if (g.status === "behoben" && g.fixed_in) return vcmp(r.version, g.fixed_in) >= 0 ? `<span class="tg again">wieder da (behoben in ${e(g.fixed_in)})</span>` : `<span class="tg ok">behoben in ${e(g.fixed_in)}</span>`; return `<span class="tg">${e(g.status || "offen")}</span>`; };
   const lines = d.entries.map((x) => `<div class="pre"><span class="t">${e(x.t.replace("T", " "))}</span> · ${e(x.mod)} · ${e(x.kind)}${x.n > 1 ? ` · ${x.n}×` : ""} ${tag(x)} <a href="/fehler/${e(x.fp)}">${e(x.fp)}</a><br>${e(x.msg)}${x.where ? `<br><span class="t">${e(x.where)}</span>` : ""}${x.chain ? `<br><span class="t">${x.chain.map((c, i) => `${i ? "← " : ""}${e(c)}`).join("<br>")}</span>` : ""}${(x.ctx || []).map((c) => `<span class="c">davor: ${e(c)}</span>`).join("")}</div>`).join("");
-  return `<div class="c"><div class="flt"><a href="/protokolle">← Protokolle</a><a href="/protokolle/${e(short(r.rid))}.json">Herunterladen (.json)</a></div><h2>Protokoll ${e(short(r.rid))}…</h2>
+  return `<div class="c"><div class="flt"><a href="/protokolle/${e(short(r.rid))}.json">Herunterladen (.json)</a></div><h2>Protokoll ${e(short(r.rid))}…</h2>
     <div class="mut">Version ${e(r.version)}${r.ha ? ` · Home Assistant ${e(r.ha)}` : ""} · Tag ${e(r.day)} · ${nf(r.n)} Fehler in ${nf(d.entries.length)} Zeilen · Module: ${e((d.mods || []).join(", ") || "–")}</div>${lines}</div>`;
 }

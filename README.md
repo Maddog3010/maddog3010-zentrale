@@ -468,3 +468,5 @@ Nur der Worker – keine Datenbank-Änderung, kein Update der Integration, des S
 - Quelltext `src/claude.js`, Test: `node test/test_build38.js`.
 
 **Build 38.1:** Verlauf, Fehler-Check und Antwortfeld im Ticket nutzen die Farben des gewählten Designs und sind auch im hellen Modus lesbar.
+
+**Build 38.2:** Jede Unterseite (Ticket, Meldung, Fehler, Protokoll, Version, Umfrage) hat oben und unten denselben Knopf „Zurück zu …“. Er führt dorthin, wo du herkommst, mit denselben Filtern. Neue Unterseiten in `UNTER` (`src/navi.js`) eintragen.
