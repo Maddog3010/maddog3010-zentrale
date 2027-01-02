@@ -26,9 +26,10 @@ import { THEME_VARS, THEME_CSS, THEME_BTN, banHtml, sparkSvg, themeOf } from "./
 import { TIERS, sponsorLoad, sponsorHtml, sponsorCsvRows, SPONSOR_CSV_HEAD } from "./sponsor.js";
 import { surveyList, surveyImage, surveyAnswer, surveyForget, surveyDash, surveyCleanup, SURVEY_CSS, ANSWER_MAX_BODY } from "./umfragen.js";
 import { haMatrixHtml, versionErrPart, versionErrHtml, pc1, dbErrMerge, dbErrSplit, errOwnStatus, validErrors, dbErrors, dbErrForget, dbErrCleanup, errLoad, errLoadOne, errRender, errRenderOne, issueParts, ERR_CSS, ERR_MAX_BODY, validStatus, dbErrStatus, loadReleases, releaseMarks, markSvg, weekHtml, laggards, lagHtml } from "./fehler.js";
+import { claudeWeg, claudePaket } from "./claude.js";
 import { NAME, SEITEN, tabs, startLoad, startHtml, NAVI_CSS } from "./navi.js";
 /** Build 9: Version dieses Dashboards/Workers – steht im Banner und unter /health. Bei jedem Build hochzählen. */
-export const DASH = { build: 37, patch: 0, date: "2026-12-29" };   // patch = Korrektur innerhalb eines Builds (Anzeige „Build 13.1“)
+export const DASH = { build: 38, patch: 0, date: "2027-01-02" };   // patch = Korrektur innerhalb eines Builds (Anzeige „Build 13.1“)
 /** Kopf jeder Seite: Projekt und Seite */
 const titelVon = (k) => { const s = SEITEN[k]; return !s ? "Strom &amp; Wärme" : s.t === "Start" ? NAME : s.pr === "Strom &amp; Wärme" ? `${s.pr} <span>${s.t}</span>` : `<span>${s.t}</span>`; };
 const dashChip = () => `<span class="chip dv" title="Version der Zentrale – nach „wrangler deploy“ prüfen, ob der neue Stand aktiv ist">Dashboard Build ${DASH.build}${DASH.patch ? "." + DASH.patch : ""} · ${DASH.date.slice(8, 10)}.${DASH.date.slice(5, 7)}.${DASH.date.slice(0, 4)}</span>`;
@@ -613,8 +614,9 @@ async function dashboard(req, env, url) {
   const tm = /^\/tickets(?:\/([0-9a-f]{10})(?:\/(\d{1,3})\.(jpg|json))?)?\/?$/.exec(url.pathname);   /* Build 29, .json: Bericht aus dem Fehler-Check (Build 31) */
   const sv = /^\/server(?:\/([a-z0-9/.]{0,60}))?$/.exec(url.pathname);   /* Build 32 */
   const ap = /^\/app(?:\/([a-z0-9/.]{0,20}))?$/.exec(url.pathname);   /* Build 34 */
+  const cz = req.method === "GET" ? claudeWeg(url.pathname) : null;   /* Build 38 */
   const post = req.method === "POST" && (sv || ap || (fm && fm[1]) || (um && !um[2]) || rl || ul || fg || rg || wl || (tm && !tm[2]));
-  if ((req.method !== "GET" && !post) || (url.pathname !== "/" && url.pathname !== "/versionen" && !fm && !vm && !sm && !um && !lm && !rl && !ul && !rr && !fg && !rg && !bb && !wl && !tm && !sv && !ap && !(xm && EXPORTS.includes(xm[1])) && url.pathname !== "/theme")) return json(404, { ok: false });
+  if ((req.method !== "GET" && !post) || (url.pathname !== "/" && url.pathname !== "/versionen" && !fm && !vm && !sm && !um && !lm && !rl && !ul && !rr && !fg && !rg && !bb && !wl && !tm && !sv && !ap && !cz && !(xm && EXPORTS.includes(xm[1])) && url.pathname !== "/theme")) return json(404, { ok: false });
   if (!(await verifyAccess(req.headers.get("cf-access-jwt-assertion"), env))) return new Response("Zugriff verweigert", { status: 403, headers: { "cache-control": "no-store" } });
   if (url.pathname === "/theme") {   /* Build 21: Hell/Dunkel merken (nur Cookie, kein Skript) */
     const to = url.searchParams.get("to"), ref = req.headers.get("referer") || "";
@@ -624,6 +626,12 @@ async function dashboard(req, env, url) {
     return new Response(null, { status: 302, headers: { location: back, "set-cookie": ck, "cache-control": "no-store" } });
   }
   const today = S(Date.now());
+  if (cz) {   /* Build 38 · Paket für Claude: Tickets und Fehlerberichte mit allen Anhängen als ZIP */
+    const q = {}; for (const k of ["f", "e", "alle", "tage", "mod", "src", "neu", "ign", "ver", "teil"]) { const v = url.searchParams.get(k); if (v) q[k] = v.slice(0, 40); }
+    const res = await claudePaket({ DB: env.DB, env, ...cz, query: q, nowMs: Date.now() });
+    if (res.strom) return new Response(res.strom, { headers: { "content-type": "application/zip", "content-disposition": `attachment; filename="${res.name}"`, "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex" } });
+    return html(page("Für Claude", res.html, today, null, res.tab, "Tickets und Fehlerberichte mit allen Anhängen", "Nur für dich sichtbar (Cloudflare Access)."), res.code);
+  }
   if (sm) {   /* Build 13 · Reiter System */
     const X = await sysLoad(env.DB, today, env), wk = (await errLoad(env.DB, today, 7)).week;
     return html(withWarn(page("System · Strom &amp; Wärme", sysHtml(X, DASH), today, wk, "s", "Zustand der Zentrale", "Zähler ohne Kennungen, 400 Tage aufbewahrt. Was eine Cloudflare-Regel vor dem Worker abweist, wird hier nicht gezählt."), X.checks));

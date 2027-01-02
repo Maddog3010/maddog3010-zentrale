@@ -145,7 +145,7 @@ const cv = (x) => { if (x == null) return ""; if (typeof x === "number") return 
   return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 export const csv = (head, rows) => "﻿" + [head, ...rows].map((r) => r.map(cv).join(";")).join("\r\n") + "\r\n";
 export const EXPORTS = ["versionen", "reife", "fehler", "verlauf", "verloren", "treue", "module", "ha", "modulverlauf", "sponsoren"];
-export const CSV_CSS = `.csv{color:var(--mut);font-size:.74rem;text-decoration:none;border:1px solid var(--line);border-radius:99px;padding:1px 9px;align-self:flex-start;white-space:nowrap}.csv:hover{color:var(--acc);border-color:var(--acc2)}.c.wide{grid-column:1/-1}.g2m{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:4px 24px;align-items:start}`;
+export const CSV_CSS = `.clz,.sv .clz,.sub .clz{display:inline-block;width:fit-content;justify-self:start;margin:10px 0;padding:8px 15px;border-radius:12px;border:1px solid var(--acc2);background:none;color:var(--acc);font-weight:700;text-decoration:none}.clz:hover{background:var(--accbg)}.clz small{display:inline;color:inherit;opacity:.75;margin-left:4px;font:inherit;font-size:.85em}.csv{color:var(--mut);font-size:.74rem;text-decoration:none;border:1px solid var(--line);border-radius:99px;padding:1px 9px;align-self:flex-start;white-space:nowrap}.csv:hover{color:var(--acc);border-color:var(--acc2)}.c.wide{grid-column:1/-1}.g2m{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:4px 24px;align-items:start}`;
 
 // ---------------------------------------------------------------- Build 11 · S7 Modul-Nutzung im Verlauf
 /** Tagesliste mit Modulen (ab Build 11). null = Spalte fehlt noch (vor migrate-build11.sql). */

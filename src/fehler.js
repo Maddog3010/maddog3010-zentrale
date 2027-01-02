@@ -339,16 +339,21 @@ const spark = (a, w = 84, h = 18) => { const mx = Math.max(1, ...a); return `<sv
 const tag = (t) => { const x = TAG[t] || TAG.bekannt; return `<span class="tg" style="background:${x[1]};color:${x[2]}">${x[0]}</span>`; };
 const fd = (d) => (d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.` : "");
 
-export function errRender(r, q = {}) {
-  const mods = [...new Set(r.rows.map((x) => x.mod))].sort();
-  const ln = (k, v, t, on) => { const p = new URLSearchParams({ ...q, [k]: v }); if (!v) p.delete(k); return `<a href="/fehler?${p}" class="${on ? "on" : ""}">${e(t)}</a>`; };
+/** Auswahl der Fehlerliste (Filter aus der Adresse); dieselbe geht ins Paket für Claude (Build 38) */
+export function errFilter(r, q = {}) {
   let rows = r.rows.filter((x) => (!q.mod || x.mod === q.mod) && (!q.src || x.src === q.src) && (q.alle || x.inst > 0 || x.tag === "neu" || x.tag === "wieder da") && (q.ign || x.tag !== "ignoriert"));
   if (q.neu) rows = rows.filter((x) => ["neu", "steigt", "wieder da"].includes(x.tag));
   if (q.ver) rows = r.rows.filter((x) => x.first_ver === q.ver && (!q.mod || x.mod === q.mod) && (!q.src || x.src === q.src) && (q.ign || x.tag !== "ignoriert"));   /* Build 5: neu in dieser Version, unabhängig vom Zeitraum */
+  return rows;
+}
+export function errRender(r, q = {}) {
+  const mods = [...new Set(r.rows.map((x) => x.mod))].sort();
+  const ln = (k, v, t, on) => { const p = new URLSearchParams({ ...q, [k]: v }); if (!v) p.delete(k); return `<a href="/fehler?${p}" class="${on ? "on" : ""}">${e(t)}</a>`; };
+  const rows = errFilter(r, q);
   const body = rows.length ? `<table class="et"><tr><th></th><th>Fehler</th><th>Modul</th><th class="num">Installationen</th><th class="num hide">Anzahl</th><th class="hide">Versionen</th><th class="hide">14 Tage</th><th>zuletzt</th></tr>
     ${rows.map((x) => `<tr><td>${tag(x.tag)}${x.status === "behoben" && x.fixed_in ? `<small>${e(x.fixed_in)}</small>` : ""}${x.issue ? `<small>#${x.issue}</small>` : ""}</td><td><a href="/fehler/${x.fp}"><b class="m">${e(x.kind)}: ${e(x.msg || "–")}</b></a><small>${e(SRC[x.src])}${x.where ? " · " + e(x.where) : ""}${x.first_ver ? ` · seit ${e(vshort(x.first_ver))}` : ""}${x.merged && x.merged.length ? ` · +${x.merged.length} zusammengeführt` : ""}</small></td><td>${e(x.mod)}</td><td class="num">${x.inst}</td><td class="num hide">${x.hits}</td><td class="hide">${e(x.vers.slice(-2).join(" · "))}</td><td class="hide">${spark(x.spark)}</td><td>${fd(x.last_day)}</td></tr>`).join("")}</table>`
     : '<div class="empty">Keine Fehler in diesem Zeitraum – oder noch keine Berichte.</div>';
-  return `${!q.ver && r.reife ? `<div id="reife">${reifeHtml(r.reife)}</div>` : ""}<div class="c"><div style="display:flex;justify-content:space-between;gap:8px"><h2>Fehler · letzte ${r.days} Tage</h2><a class="csv" href="/export/fehler.csv">CSV · 30 Tage</a></div><div class="u">${r.reporters} Installationen haben berichtet · neueste Version ${e(r.newest || "–")} · gleicher Fehler = eine Zeile</div>
+  return `${!q.ver && r.reife ? `<div id="reife">${reifeHtml(r.reife)}</div>` : ""}<div class="c"><div style="display:flex;justify-content:space-between;gap:8px"><h2>Fehler · letzte ${r.days} Tage</h2><a class="csv" href="/export/fehler.csv">CSV · 30 Tage</a></div>${rows.length ? `<a class="clz" href="/fehler/claude.zip${Object.keys(q).length ? "?" + e(new URLSearchParams(q)) : ""}" download>Für Claude herunterladen <small>${rows.length}</small></a>` : ""}<div class="u">${r.reporters} Installationen haben berichtet · neueste Version ${e(r.newest || "–")} · gleicher Fehler = eine Zeile</div>
     <div class="flt">${ln("tage", "", "7 Tage", r.days === 7)}${ln("tage", "30", "30 Tage", r.days === 30)}${ln("tage", "90", "90 Tage", r.days === 90)}<span style="width:8px"></span>${ln("neu", q.neu ? "" : "1", "nur neu / steigt", !!q.neu)}${ln("alle", q.alle ? "" : "1", "auch ruhige", !!q.alle)}${ln("ign", q.ign ? "" : "1", "auch ignorierte", !!q.ign)}</div>
     <div class="flt">${ln("mod", "", "alle Module", !q.mod)}${mods.map((m) => ln("mod", m, m, q.mod === m)).join("")}<span style="width:8px"></span>${ln("src", "", "alle Quellen", !q.src)}${Object.entries(SRC).map(([k, t]) => ln("src", k, t, q.src === k)).join("")}</div>
     ${(r.intro || []).length ? `<div class="flt"><span class="u" style="margin:4px 4px 0 2px">Neu in Version:</span>${ln("ver", "", "alle", !q.ver)}${r.intro.map(([v, n]) => ln("ver", v, `${vshort(v)} · ${n}`, q.ver === v)).join("")}</div>` : ""}
@@ -387,7 +392,7 @@ export function errRenderOne(D, repo) {
   const chart = `<svg viewBox="0 -14 600 104">${markSvg(D.rel || [], xOf, -4, 80, -6)}${D.days.map((x, i) => `<rect x="${i * 20 + 2}" y="${80 - (x.inst / mx) * 70}" width="16" height="${(x.inst / mx) * 70 + 1}" rx="2" fill="${x.inst ? "var(--red)" : "var(--line)"}"><title>${fd(x.d)} · ${x.inst} Installationen · ${x.n}×</title></rect>`).join("")}<text x="2" y="89" fill="var(--mut)" font-size="9">${fd(D.days[0].d)}</text><text x="598" y="89" fill="var(--mut)" font-size="9" text-anchor="end">heute</text></svg>`;
   const mini = (rows, t) => `<table class="mini">${rows.map((x) => `<tr><td>${e(t ? t(x.k) : x.k)}</td><td class="num">${x.inst} Inst.</td><td class="num">${x.n}×</td></tr>`).join("")}</table>`;
   const flash = D.msg ? `<div class="c" style="border-left:4px solid ${D.msg.t === "err" ? "#f87171" : "#34d399"}">${e(D.msg.m)}</div>` : "";
-  return `${flash}<div class="c"><div class="flt"><a href="/fehler">← alle Fehler</a></div><h2 class="m">${e(g.kind)}: ${e(g.msg || "–")}</h2><div class="u">Fehler-ID ${e(g.fp)}</div>
+  return `${flash}<div class="c"><div class="flt"><a href="/fehler">← alle Fehler</a></div><h2 class="m">${e(g.kind)}: ${e(g.msg || "–")}</h2><div class="u">Fehler-ID ${e(g.fp)}</div><a class="clz" href="/fehler/${e(g.fp)}/claude.zip" download>Für Claude herunterladen</a>
     <div class="kv"><span>Modul · Quelle</span><b>${e(g.mod)} · ${e(SRC[g.src])}</b><span>Stelle</span>${chainHtml(g, D.chain)}${devHtml(D.dev)}<span>Zuerst · zuletzt</span><b>${e(g.first_day)} · ${e(g.last_day)}</b>
     <span>Betroffen</span><b>${D.inst} Installationen · ${D.hits}× (letzte ${ERR_KEEP_DAYS} Tage)</b><span>Kanal</span><b>${D.ch.map((x) => `${x.k === "beta" ? "Beta" : "Stabil"} ${x.inst}`).join(" · ")}</b></div></div>
     ${st}<div class="g"><div class="c"><h2>Verlauf</h2><div class="u">Installationen pro Tag, 30 Tage${(D.rel || []).length ? " · orange: neue Version erschienen" : ""}</div>${chart}</div>

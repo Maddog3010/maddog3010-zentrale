@@ -238,6 +238,17 @@ export async function ticketDashBericht(DB, id, n) {
   return o && o.fehlercheck ? JSON.stringify(o.fehlercheck, null, 1) : null;
 }
 
+/** Liste im Dashboard mit Filter f (Status) und e (Ergebnis des Fehler-Checks); dieselbe Auswahl geht ins Paket für Claude (Build 38) */
+export async function ticketListe(DB, query = {}) {
+  const f = ["aktiv", "wartet", "geloest", "alle"].includes(query.f) ? query.f : "aktiv", fe = Object.hasOwn(FC_ERG, query.e || "") ? query.e : "";
+  const rows = (await DB.prepare("SELECT id, inst, tier, name, subject, cat, status, created, updated, last_user, last_dev FROM tickets ORDER BY updated DESC LIMIT 400").all()).results;
+  const erg = {};   // jüngstes Ergebnis des Fehler-Checks je Ticket; json_extract scheitert an alten, abgeschnittenen Diagnosen, daher json_valid
+  for (const r of (await DB.prepare("SELECT tid, n, json_extract(diag,'$.fehlercheck.ergebnis.art') a FROM ticket_msgs WHERE diag!='' AND json_valid(diag) ORDER BY n").all()).results) if (FC_ERG[r.a]) erg[r.tid] = r.a;
+  const list = rows.filter((r) => !fe || erg[r.id] === fe).filter((r) => (f === "alle" ? true : f === "aktiv" ? r.status === "offen" || r.status === "arbeit" : f === "wartet" ? r.status === "wartet" : r.status === "geloest"))
+    .sort((a, b) => (f === "aktiv" ? (rank[a.tier] - rank[b.tier]) || (a.last_user - b.last_user) : b.updated - a.updated));
+  return { f, fe, rows, erg, list };
+}
+
 export async function ticketDash({ DB, env, id, form, query = {}, nowMs }) {
   if (!(await ticketsReady(DB))) return { html: `<div class="c"><div class="empty">Die Tabellen für Tickets fehlen noch (migrate-build29.sql).</div></div>` };
   const now = Math.floor(nowMs / 1000);
@@ -284,6 +295,7 @@ export async function ticketDash({ DB, env, id, form, query = {}, nowMs }) {
     const sel = `<select name="status">${STATUS.map((s) => `<option value="${s}"${s === "wartet" ? " selected" : ""}>${e(ST_TXT[s])}</option>`).join("")}</select>`;
     const html = `<div class="c"><h2>${e(t.subject)} ${stHtml(t.status)}</h2>
 <div class="u">#${t.id} · ${e(CAT_TXT[t.cat] || t.cat)} · ${tierHtml(t.tier)}${t.name ? " · " + e(t.name) : ""} · Installation ${e(t.inst.slice(0, 4))} · eröffnet ${dt(t.created)}</div>
+<a class="clz" href="/tickets/${id}/claude.zip" download>Für Claude herunterladen</a>
 ${ms.map(msg).join("")}
 <form method="post" enctype="multipart/form-data" class="tkf" style="margin-top:14px"><input type="hidden" name="act" value="reply"><textarea name="text" maxlength="4000" placeholder="Antwort an den Nutzer" required></textarea>
 <div class="row"><label>Danach: ${sel}</label><label>Bild: <input type="file" name="bild" accept="image/jpeg"></label><button class="b1">Antwort senden</button></div></form>
@@ -293,12 +305,7 @@ ${ms.map(msg).join("")}
 <a href="/tickets">Zur Liste</a></div></div>`;
     return { html };
   }
-  const f = ["aktiv", "wartet", "geloest", "alle"].includes(query.f) ? query.f : "aktiv", fe = FC_ERG[query.e] ? query.e : "";
-  const rows = (await DB.prepare("SELECT id, inst, tier, name, subject, cat, status, created, updated, last_user, last_dev FROM tickets ORDER BY updated DESC LIMIT 400").all()).results;
-  const erg = {};   // jüngstes Ergebnis des Fehler-Checks je Ticket; json_extract scheitert an alten, abgeschnittenen Diagnosen, daher json_valid
-  for (const r of (await DB.prepare("SELECT tid, n, json_extract(diag,'$.fehlercheck.ergebnis.art') a FROM ticket_msgs WHERE diag!='' AND json_valid(diag) ORDER BY n").all()).results) if (FC_ERG[r.a]) erg[r.tid] = r.a;
-  const list = rows.filter((r) => !fe || erg[r.id] === fe).filter((r) => (f === "alle" ? true : f === "aktiv" ? r.status === "offen" || r.status === "arbeit" : f === "wartet" ? r.status === "wartet" : r.status === "geloest"))
-    .sort((a, b) => (f === "aktiv" ? (rank[a.tier] - rank[b.tier]) || (a.last_user - b.last_user) : b.updated - a.updated));
+  const { f, fe, rows, erg, list } = await ticketListe(DB, query);
   const cnt = (fn) => rows.filter(fn).length;
   const ln = (k, t, n) => `<a href="/tickets${k === "aktiv" && !fe ? "" : `?f=${k}${fe ? `&e=${fe}` : ""}`}" class="${f === k ? "on" : ""}">${t}${n != null ? ` <small>${n}</small>` : ""}</a>`;
   const away = await kvGet(DB, "tickets_away");
@@ -306,6 +313,7 @@ ${ms.map(msg).join("")}
     `<tr><td><a href="/tickets/${r.id}"><b>${e(r.subject)}</b></a><small>#${r.id}${r.name ? " · " + e(r.name) : ""}</small></td><td>${tierHtml(r.tier)}</td><td>${stHtml(r.status)}</td><td>${ergHtml(erg[r.id]) || "–"}</td><td class="hide">${e(CAT_TXT[r.cat] || r.cat)}</td><td class="num">${r.status === "offen" || r.status === "arbeit" ? ago(r.last_user, now) : "–"}</td></tr>`).join("")}</table>`
     : `<div class="empty">${rows.length ? "Keine Tickets in dieser Ansicht." : "Noch keine Tickets."}</div>`;
   const html = `<div class="bar2"><div class="flt">${ln("aktiv", "Zu bearbeiten", cnt((r) => r.status === "offen" || r.status === "arbeit"))}${ln("wartet", "Wartet auf Nutzer", cnt((r) => r.status === "wartet"))}${ln("geloest", "Gelöst", cnt((r) => r.status === "geloest"))}${ln("alle", "Alle", rows.length)}</div>${Object.keys(erg).length ? `<div class="flt">${Object.entries(FC_ERG).filter(([k]) => Object.values(erg).includes(k)).map(([k, x]) => `<a href="/tickets?f=${f}${fe === k ? "" : `&e=${k}`}" class="${fe === k ? "on" : ""}">${x[0]} <small>${rows.filter((r) => erg[r.id] === k).length}</small></a>`).join("")}</div>` : ""}</div>
+${list.length ? `<a class="clz" href="/tickets/claude.zip?f=${f}${fe ? `&amp;e=${fe}` : ""}" download>Für Claude herunterladen <small>${list.length}</small></a>` : ""}
 <div class="c">${body}</div>
 <div class="c"><h2>Abwesend</h2><div class="u">Der Text erscheint im Panel über neuen Tickets. Leer lassen = nicht abwesend.</div>
 <form method="post" style="margin-top:8px"><input type="hidden" name="act" value="away"><input name="text" value="${e(away)}" maxlength="200" size="50" placeholder="z. B. Bis Montag im Urlaub"> <button>Speichern</button></form></div>`;

@@ -454,3 +454,15 @@ Der Quelltext zieht nach `Maddog3010/maddog3010-zentrale` um (Zweig `main`). Der
 ## Build 37: Übergang beendet
 
 Die Quelle „next (alt)“ und die Auswahl für das Auto-Update entfallen, alles kommt aus diesem Repository. Alte Läufe bleiben im Verlauf und lassen sich weiter zurückrollen. Keine Datenbank-Änderung.
+
+## Build 38: Pakete für Claude
+
+Nur der Worker – keine Datenbank-Änderung, kein Update der Integration, des Servers oder der App.
+
+- **Knopf „Für Claude herunterladen“** bei Tickets, Abrechnungen, Server (Tickets, Fehler-Checks, Abstürze), Fehlern und Protokollen: in der Liste alles aus der gewählten Ansicht, auf der Detailseite nur dieser eine Eintrag.
+- **Tickets:** je Ticket ein Ordner mit `ticket.md` (Angaben, ganzer Verlauf, Fehler-Check lesbar), allen Bildern und allen Diagnosen und Berichten als JSON.
+- **Fehler:** je Fehler eine Datei (Stelle, Aufrufkette, Versionen, betroffene Installationen), dazu `fehler.json` und alle ganzen Protokolle, in denen die Fehler stehen.
+- **`LIES-MICH.md`** in jedem Paket: Repository, Zweige, Auftrag, Inhaltsliste. Texte der Nutzer sind dort als Angaben gekennzeichnet, nicht als Anweisungen.
+- **Große Pakete** werden ab etwa 20 MB in Teile geteilt, es fällt nichts weg.
+- **Datenschutz:** nur hinter Cloudflare Access; Kennungen stehen wie im Dashboard nur gekürzt im Paket, Geheimnisse nie. Der Anzeigename eines Sponsors steht im Ticket.
+- Quelltext `src/claude.js`, Test: `node test/test_build38.js`.

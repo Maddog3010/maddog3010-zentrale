@@ -111,7 +111,7 @@ export async function logList(DB, todayStr, limit = 200) {
 }
 export function logListHtml(L) {
   if (!L) return `<div class="c"><div class="empty">Die Tabelle für Protokolle fehlt noch. Einmal ausführen: <code>npx wrangler d1 execute stats --remote --file=migrate-build15.sql</code></div></div>`;
-  const head = `<div class="c"><h2>Fehlerprotokolle der Nutzer</h2><div class="mut">Eine Datei je Kennung, höchstens einmal am Tag, nach ${LOG_KEEP_DAYS} Tagen gelöscht. ${nf(L.rows.length)} Dateien.</div></div>`;
+  const head = `<div class="c"><h2>Fehlerprotokolle der Nutzer</h2><div class="mut">Eine Datei je Kennung, höchstens einmal am Tag, nach ${LOG_KEEP_DAYS} Tagen gelöscht. ${nf(L.rows.length)} Dateien.</div>${L.rows.length ? `<a class="clz" href="/protokolle/claude.zip" download>Für Claude herunterladen</a>` : ""}</div>`;
   if (!L.rows.length) return head + `<div class="c"><div class="empty">Noch kein Protokoll eingegangen. Sie kommen von Installationen, die Fehlerberichte und das vollständige Protokoll eingeschaltet haben.</div></div>`;
   const grp = L.top.length ? `<div class="c"><h2>Gleiche Fehler in den Protokollen</h2><table class="pr"><tr><th>Fehler</th><th>Modul</th><th>Nutzer</th><th>Treffer</th><th>Stand</th></tr>${L.top.map((g) =>
     `<tr><td><a href="/fehler/${e(g.fp)}">${e(g.kind || g.fp)}: ${e(g.msg || "")}</a></td><td>${e(g.mod || "")}</td><td>${nf(g.users)}</td><td>${nf(g.n)}</td><td>${e(g.status === "behoben" ? `behoben in ${g.fixed_in || "?"}` : g.status || "")}</td></tr>`).join("")}</table></div>` : "";
