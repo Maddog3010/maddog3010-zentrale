@@ -5,7 +5,7 @@ import { inflateRawSync, crc32 } from "node:zlib";
 import { generateKeyPairSync, createSign } from "node:crypto";
 import worker, { DASH } from "../src/worker.js";
 import { claudeWeg, claudePaket, teilen } from "../src/claude.js";
-import { ticketNew, ticketReply } from "../src/tickets.js";
+import { ticketNew, ticketReply, TICKET_CSS } from "../src/tickets.js";
 import { shim } from "./d1shim.js";
 
 assert.ok(DASH.build >= 38);
@@ -106,4 +106,6 @@ for (const [w, x] of [["/app", "/app/claude.zip"], ["/app/" + a1, `/app/${a1}/cl
 if (process.env.SEITEN) for (const [n, w] of [["tickets", "/tickets"], ["ticket", "/tickets/" + id], ["fehler", "/fehler"], ["fehler1", "/fehler/aaaaaaaaaaa1"], ["server", "/server/tickets"], ["app1", "/app/" + a1], ["protokolle", "/protokolle"]]) writeFileSync(`${process.env.SEITEN}/${n}.html`, await text(w));
 // fehlt eine Tabelle, gibt es nichts zum Herunterladen statt eines Fehlers
 DB.exec("DROP TABLE app_tickets"); assert.equal((await get("/app/claude.zip")).status, 404);
+// Build 38.1: im Ticket nur Farben aus dem Design (feste dunkle Flächen waren im hellen Modus unlesbar)
+assert.ok(!/#[0-9a-f]{3,6}|rgba\(/i.test(TICKET_CSS), "feste Farbe in TICKET_CSS");
 console.log("Build 38 ok");

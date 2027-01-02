@@ -466,3 +466,5 @@ Nur der Worker – keine Datenbank-Änderung, kein Update der Integration, des S
 - **Große Pakete** werden ab etwa 20 MB in Teile geteilt, es fällt nichts weg.
 - **Datenschutz:** nur hinter Cloudflare Access; Kennungen stehen wie im Dashboard nur gekürzt im Paket, Geheimnisse nie. Der Anzeigename eines Sponsors steht im Ticket.
 - Quelltext `src/claude.js`, Test: `node test/test_build38.js`.
+
+**Build 38.1:** Verlauf, Fehler-Check und Antwortfeld im Ticket nutzen die Farben des gewählten Designs und sind auch im hellen Modus lesbar.
